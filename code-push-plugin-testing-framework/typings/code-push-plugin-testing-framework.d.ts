@@ -1,5 +1,4 @@
 declare module 'code-push-plugin-testing-framework/script/platform' {
-	import Q = require("q");
 	/**
 	 * Defines a platform supported by CodePush.
 	 */
@@ -33,35 +32,35 @@ declare module 'code-push-plugin-testing-framework/script/platform' {
 		/**
 		 * Returns the target emulator, which is specified through the command line.
 		 */
-		getTargetEmulator(): Q.Promise<string>;
+		getTargetEmulator(): Promise<string>;
 		/**
 		 * Boots the target emulator.
 		 */
-		bootEmulator(restartEmulators: boolean): Q.Promise<void>;
+		bootEmulator(restartEmulators: boolean): Promise<void>;
 		/**
 		 * Launches an already installed application by app id.
 		 */
-		launchInstalledApplication(appId: string): Q.Promise<void>;
+		launchInstalledApplication(appId: string): Promise<void>;
 		/**
 		 * Ends a running application given its app id.
 		 */
-		endRunningApplication(appId: string): Q.Promise<void>;
+		endRunningApplication(appId: string): Promise<void>;
 		/**
 		 * Restarts an already installed application by app id.
 		 */
-		restartApplication(appId: string): Q.Promise<void>;
+		restartApplication(appId: string): Promise<void>;
 		/**
 		 * Navigates away from the current app, waits for a delay (defaults to 1 second), then navigates to the specified app.
 		 */
-		resumeApplication(appId: string, delayBeforeResumingMs?: number): Q.Promise<void>;
+		resumeApplication(appId: string, delayBeforeResumingMs?: number): Promise<void>;
 		/**
 		 * Prepares the emulator for a test.
 		 */
-		prepareEmulatorForTest(appId: string): Q.Promise<void>;
+		prepareEmulatorForTest(appId: string): Promise<void>;
 		/**
 		 * Uninstalls the app from the emulator.
 		 */
-		uninstallApplication(appId: string): Q.Promise<void>;
+		uninstallApplication(appId: string): Promise<void>;
 	}
 	/**
 	 * Android implementations of IPlatform.
@@ -128,75 +127,74 @@ declare module 'code-push-plugin-testing-framework/script/platform' {
 		/**
 		 * Returns the target emulator, which is specified through the command line.
 		 */
-		getTargetEmulator(): Q.Promise<string>;
+		getTargetEmulator(): Promise<string>;
 		/**
 		 * Boots the target emulator.
 		 */
-		bootEmulator(restartEmulators: boolean): Q.Promise<void>;
+		bootEmulator(restartEmulators: boolean): Promise<void>;
 		/**
 		 * Launches an already installed application by app id.
 		 */
-		launchInstalledApplication(appId: string): Q.Promise<void>;
+		launchInstalledApplication(appId: string): Promise<void>;
 		/**
 		 * Ends a running application given its app id.
 		 */
-		endRunningApplication(appId: string): Q.Promise<void>;
+		endRunningApplication(appId: string): Promise<void>;
 		/**
 		 * Restarts an already installed application by app id.
 		 */
-		restartApplication(appId: string): Q.Promise<void>;
+		restartApplication(appId: string): Promise<void>;
 		/**
 		 * Navigates away from the current app, waits for a delay (defaults to 1 second), then navigates to the specified app.
 		 */
-		resumeApplication(appId: string, delayBeforeResumingMs?: number): Q.Promise<void>;
+		resumeApplication(appId: string, delayBeforeResumingMs?: number): Promise<void>;
 		/**
 		 * Prepares the emulator for a test.
 		 */
-		prepareEmulatorForTest(appId: string): Q.Promise<void>;
+		prepareEmulatorForTest(appId: string): Promise<void>;
 		/**
 		 * Uninstalls the app from the emulator.
 		 */
-		uninstallApplication(appId: string): Q.Promise<void>;
+		uninstallApplication(appId: string): Promise<void>;
 	}
 	export class IOSEmulatorManager implements IEmulatorManager {
 		private targetEmulator;
 		/**
 		 * Returns the target emulator, which is specified through the command line.
 		 */
-		getTargetEmulator(): Q.Promise<string>;
+		getTargetEmulator(): Promise<string>;
 		/**
 		 * Boots the target emulator.
 		 */
-		bootEmulator(restartEmulators: boolean): Q.Promise<void>;
+		bootEmulator(restartEmulators: boolean): Promise<void>;
 		/**
 		 * Launches an already installed application by app id.
 		 */
-		launchInstalledApplication(appId: string): Q.Promise<void>;
+		launchInstalledApplication(appId: string): Promise<void>;
 		/**
 		 * Ends a running application given its app id.
 		 */
-		endRunningApplication(appId: string): Q.Promise<void>;
+		endRunningApplication(appId: string): Promise<void>;
 		/**
 		 * Restarts an already installed application by app id.
 		 */
-		restartApplication(appId: string): Q.Promise<void>;
+		restartApplication(appId: string): Promise<void>;
 		/**
 		 * Navigates away from the current app, waits for a delay (defaults to 1 second), then navigates to the specified app.
 		 */
-		resumeApplication(appId: string, delayBeforeResumingMs?: number): Q.Promise<void>;
+		resumeApplication(appId: string, delayBeforeResumingMs?: number): Promise<void>;
 		/**
 		 * Prepares the emulator for a test.
 		 */
-		prepareEmulatorForTest(appId: string): Q.Promise<void>;
+		prepareEmulatorForTest(appId: string): Promise<void>;
 		/**
 		 * Uninstalls the app from the emulator.
 		 */
-		uninstallApplication(appId: string): Q.Promise<void>;
+		uninstallApplication(appId: string): Promise<void>;
 	}
 
 }
 declare module 'code-push-plugin-testing-framework/script/projectManager' {
-	import Q = require("q");
 	import platform = require('code-push-plugin-testing-framework/script/platform');
 	/**
 	 * In charge of project related operations.
@@ -216,46 +214,46 @@ declare module 'code-push-plugin-testing-framework/script/projectManager' {
 		 *
 		 * Overwrite this in your implementation!
 		 */
-		setupProject(projectDirectory: string, templatePath: string, appName: string, appNamespace: string, version?: string): Q.Promise<void>;
+		setupProject(projectDirectory: string, templatePath: string, appName: string, appNamespace: string, version?: string): Promise<void>;
 		/**
 		 * Sets up the scenario for a test in an already existing project.
 		 *
 		 * Overwrite this in your implementation!
 		 */
-		setupScenario(projectDirectory: string, appId: string, templatePath: string, jsPath: string, targetPlatform: platform.IPlatform, version?: string): Q.Promise<void>;
+		setupScenario(projectDirectory: string, appId: string, templatePath: string, jsPath: string, targetPlatform: platform.IPlatform, version?: string): Promise<void>;
 		/**
 		 * Creates a CodePush update package zip for a project.
 		 *
 		 * Overwrite this in your implementation!
 		 */
-		createUpdateArchive(projectDirectory: string, targetPlatform: platform.IPlatform, isDiff?: boolean): Q.Promise<string>;
+		createUpdateArchive(projectDirectory: string, targetPlatform: platform.IPlatform, isDiff?: boolean): Promise<string>;
 		/**
 		 * Prepares a specific platform for tests.
 		 *
 		 * Overwrite this in your implementation!
 		 */
-		preparePlatform(projectDirectory: string, targetPlatform: platform.IPlatform): Q.Promise<void>;
+		preparePlatform(projectDirectory: string, targetPlatform: platform.IPlatform): Promise<void>;
 		/**
 		 * Cleans up a specific platform after tests.
 		 *
 		 * Overwrite this in your implementation!
 		 */
-		cleanupAfterPlatform(projectDirectory: string, targetPlatform: platform.IPlatform): Q.Promise<void>;
+		cleanupAfterPlatform(projectDirectory: string, targetPlatform: platform.IPlatform): Promise<void>;
 		/**
 		 * Runs the test app on the given target / platform.
 		 *
 		 * Overwrite this in your implementation!
 		 */
-		runApplication(projectDirectory: string, targetPlatform: platform.IPlatform): Q.Promise<void>;
+		runApplication(projectDirectory: string, targetPlatform: platform.IPlatform): Promise<void>;
 	}
 	/**
 	 * Wrapper for ProjectManager.setupScenario in the TestRun directory.
 	 */
-	export function setupTestRunScenario(projectManager: ProjectManager, targetPlatform: platform.IPlatform, scenarioJsPath: string, version?: string): Q.Promise<void>;
+	export function setupTestRunScenario(projectManager: ProjectManager, targetPlatform: platform.IPlatform, scenarioJsPath: string, version?: string): Promise<void>;
 	/**
 	 * Creates an update and zip for the test app using the specified scenario and version.
 	 */
-	export function setupUpdateScenario(projectManager: ProjectManager, targetPlatform: platform.IPlatform, scenarioJsPath: string, version: string): Q.Promise<string>;
+	export function setupUpdateScenario(projectManager: ProjectManager, targetPlatform: platform.IPlatform, scenarioJsPath: string, version: string): Promise<string>;
 
 }
 declare module 'code-push-plugin-testing-framework/script/test' {
@@ -269,7 +267,6 @@ declare module 'code-push-plugin-testing-framework/script/test' {
 }
 declare module 'code-push-plugin-testing-framework/script/serverUtil' {
 	import platform = require('code-push-plugin-testing-framework/script/platform');
-	import Q = require("q");
 	/** The server to respond to requests from the app. */
 	export var server: any;
 	/** Response the server gives the next update check request */
@@ -333,7 +330,7 @@ declare module 'code-push-plugin-testing-framework/script/serverUtil' {
 	/**
 	 * Returns a promise that waits for the next set of test messages sent by the app and resolves if that they are equal to the expected messages or rejects if they are not.
 	 */
-	export function expectTestMessages(expectedMessages: (string | AppMessage)[]): Q.Promise<void>;
+	export function expectTestMessages(expectedMessages: (string | AppMessage)[]): Promise<void>;
 	/**
 	 * Contains all the messages sent from the application to the mock server during tests.
 	 */
@@ -425,7 +422,6 @@ declare module 'code-push-plugin-testing-framework/script/testConfig' {
 	export const restartEmulators: boolean;
 }
 declare module 'code-push-plugin-testing-framework/script/testUtil' {
-	import Q = require("q");
 	export class TestUtil {
 	    static ANDROID_KEY_PLACEHOLDER: string;
 	    static IOS_KEY_PLACEHOLDER: string;
@@ -458,7 +454,7 @@ declare module 'code-push-plugin-testing-framework/script/testUtil' {
 	        noLogCommand?: boolean;
 	        noLogStdOut?: boolean;
 	        noLogStdErr?: boolean;
-	    }): Q.Promise<string>;
+	    }): Promise<string>;
 	    /**
 	     * Returns the name of the plugin that is being tested.
 	     */
@@ -470,11 +466,11 @@ declare module 'code-push-plugin-testing-framework/script/testUtil' {
 	    /**
 	     * Copies a file from a given location to another.
 	     */
-	    static copyFile(source: string, destination: string, overwrite: boolean): Q.Promise<void>;
+	    static copyFile(source: string, destination: string, overwrite: boolean): Promise<void>;
 	    /**
 	     * Archives the contents of sourceFolder and puts it in an archive at archivePath in targetFolder.
 	     */
-	    static archiveFolder(sourceFolder: string, targetFolder: string, archivePath: string, isDiff: boolean): Q.Promise<string>;
+	    static archiveFolder(sourceFolder: string, targetFolder: string, archivePath: string, isDiff: boolean): Promise<string>;
 	}
 
 }

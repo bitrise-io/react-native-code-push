@@ -74,8 +74,8 @@ exports.setupTestRunScenario = setupTestRunScenario;
 /**
  * Creates an update and zip for the test app using the specified scenario and version.
  */
-function setupUpdateScenario(projectManager, targetPlatform, scenarioJsPath, version) {
-    return projectManager.setupScenario(TestConfig.updatesDirectory, TestConfig.TestNamespace, TestConfig.templatePath, scenarioJsPath, targetPlatform, version)
-        .then(projectManager.createUpdateArchive.bind(projectManager, TestConfig.updatesDirectory, targetPlatform));
+async function setupUpdateScenario(projectManager, targetPlatform, scenarioJsPath, version) {
+    await projectManager.setupScenario(TestConfig.updatesDirectory, TestConfig.TestNamespace, TestConfig.templatePath, scenarioJsPath, targetPlatform, version);
+    return projectManager.createUpdateArchive(TestConfig.updatesDirectory, targetPlatform);
 }
 exports.setupUpdateScenario = setupUpdateScenario;

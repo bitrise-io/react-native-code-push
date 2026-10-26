@@ -1,6 +1,6 @@
 "use strict";
 var child_process = require("child_process");
-var Q = require("q");
+var delay = require("timers/promises").setTimeout;
 var testUtil_1 = require("./testUtil");
 //////////////////////////////////////////////////////////////////////////////////////////
 // PLATFORMS
@@ -136,72 +136,59 @@ async function waitForAndroidAppToStop(appId, maxWaitMs) {
 /**
  * Helper function for EmulatorManager implementations to use to boot an emulator with a given platformName and check, start, and kill methods.
  */
-function bootEmulatorInternal(platformName, restartEmulators, targetEmulator, checkEmulator, startEmulator, killEmulator) {
-    var deferred = Q.defer();
+async function bootEmulatorInternal(platformName, restartEmulators, targetEmulator, checkEmulator, startEmulator, killEmulator) {
     var bootStart = Date.now();
-    deferred.promise.then(function () {
-        console.log("[TIMING] " + platformName + " bootEmulator took " + (Date.now() - bootStart) + "ms");
-    }, function () {
-        console.log("[TIMING] " + platformName + " bootEmulator FAILED after " + (Date.now() - bootStart) + "ms");
-    });
     console.log("Setting up " + platformName + " emulator.");
-    function onEmulatorReady() {
-        console.log(platformName + " emulator is ready!");
-        deferred.resolve(undefined);
-        return deferred.promise;
-    }
     // Called to check if the emulator for the platform is initialized.
-    function checkEmulatorReady() {
-        var checkDeferred = Q.defer();
+    async function isEmulatorReady() {
         console.log("Checking if " + platformName + " emulator is ready yet...");
-        // Dummy command that succeeds if emulator is ready and fails otherwise.
-        checkEmulator(targetEmulator)
-            .then(function () {
-                checkDeferred.resolve(undefined);
-            }, function (error) {
-                console.info(error);
-                console.log(platformName + " emulator is not ready yet!");
-                checkDeferred.reject(error);
-            });
-        return checkDeferred.promise;
-    }
-    var emulatorReadyAttempts = 0;
-    // Loops checks to see if the emulator is ready and eventually fails after surpassing emulatorMaxReadyAttempts.
-    function checkEmulatorReadyLooper() {
-        var looperDeferred = Q.defer();
-        emulatorReadyAttempts++;
-        if (emulatorReadyAttempts > emulatorMaxReadyAttempts) {
-            console.log(platformName + " emulator is not ready after " + emulatorMaxReadyAttempts + " attempts, abort.");
-            deferred.reject(platformName + " emulator failed to boot.");
-            looperDeferred.resolve(undefined);
-            return looperDeferred.promise;
+        try {
+            // Dummy command that succeeds if emulator is ready and fails otherwise.
+            await checkEmulator(targetEmulator);
+            return true;
         }
-        setTimeout(function () {
-            checkEmulatorReady()
-                .then(function () {
-                    looperDeferred.resolve(undefined);
-                    onEmulatorReady();
-                }, function () {
-                    return checkEmulatorReadyLooper().then(function () { looperDeferred.resolve(undefined); }, function () { looperDeferred.reject(undefined); });
-                });
-        }, emulatorReadyCheckDelayMs);
-        return looperDeferred.promise;
+        catch (error) {
+            console.info(error);
+            console.log(platformName + " emulator is not ready yet!");
+            return false;
+        }
     }
-    // Starts and loops the emulator.
-    function startEmulatorAndLoop() {
+    // Checks until the emulator is ready, and fails after emulatorMaxReadyAttempts.
+    async function waitForEmulatorReady() {
+        for (var attempt = 1; attempt <= emulatorMaxReadyAttempts; attempt++) {
+            await delay(emulatorReadyCheckDelayMs);
+            if (await isEmulatorReady()) {
+                return;
+            }
+        }
+        console.log(platformName + " emulator is not ready after " + emulatorMaxReadyAttempts + " attempts, abort.");
+        throw new Error(platformName + " emulator failed to boot.");
+    }
+    async function startEmulatorAndWait() {
         console.log("Booting " + platformName + " emulator named " + targetEmulator + ".");
-        startEmulator(targetEmulator).catch(function (error) { console.log(error); deferred.reject(error); });
-        return checkEmulatorReadyLooper();
+        // The start command can return before the emulator is ready, so only its failure ends the wait early.
+        var startFailure = startEmulator(targetEmulator).then(function () { return new Promise(function () { }); }, function (error) {
+            console.log(error);
+            throw error;
+        });
+        await Promise.race([waitForEmulatorReady(), startFailure]);
     }
-    var promise;
-    if (restartEmulators) {
-        console.log("Killing " + platformName + " emulator.");
-        promise = killEmulator().catch(function () { return null; }).then(startEmulatorAndLoop);
+    try {
+        if (restartEmulators) {
+            console.log("Killing " + platformName + " emulator.");
+            await killEmulator().catch(function () { return null; });
+            await startEmulatorAndWait();
+        }
+        else if (!(await isEmulatorReady())) {
+            await startEmulatorAndWait();
+        }
+        console.log(platformName + " emulator is ready!");
+        console.log("[TIMING] " + platformName + " bootEmulator took " + (Date.now() - bootStart) + "ms");
     }
-    else {
-        promise = checkEmulatorReady().then(onEmulatorReady, startEmulatorAndLoop);
+    catch (error) {
+        console.log("[TIMING] " + platformName + " bootEmulator FAILED after " + (Date.now() - bootStart) + "ms");
+        throw error;
     }
-    return deferred.promise;
 }
 var AndroidEmulatorManager = (function () {
     function AndroidEmulatorManager() {
@@ -209,43 +196,29 @@ var AndroidEmulatorManager = (function () {
     /**
      * Returns the target emulator, which is specified through the command line.
      */
-    AndroidEmulatorManager.prototype.getTargetEmulator = function () {
-        let _this = this;
-        if (this.targetEmulator)
-            return Q(this.targetEmulator);
-        else {
-            const deferred = Q.defer();
-            const targetAndroidEmulator = process.env.ANDROID_EMU;
-            if (!targetAndroidEmulator) {
-                // If no Android simulator is specified, get the most recent Android simulator to run tests on.
-                testUtil_1.TestUtil.getProcessOutput("emulator -list-avds", { noLogCommand: true, noLogStdOut: true, noLogStdErr: true })
-                    .then((Devices) => {
-                        const listOfDevices = Devices.trim().split("\n");
-                        deferred.resolve(listOfDevices[listOfDevices.length - 1]);
-                    }, (error) => {
-                        deferred.reject(error);
-                    });
-            }
-            else {
-                // Use the simulator specified on the command line.
-                deferred.resolve(targetAndroidEmulator);
-            }
-            return deferred.promise
-                .then((targetEmulator) => {
-                    _this.targetEmulator = targetEmulator;
-                    console.log("Using Android simulator named " + _this.targetEmulator);
-                    return _this.targetEmulator;
-                });
+    AndroidEmulatorManager.prototype.getTargetEmulator = async function () {
+        if (this.targetEmulator) {
+            return this.targetEmulator;
         }
+        let targetEmulator = process.env.ANDROID_EMU;
+        if (!targetEmulator) {
+            // If no Android simulator is specified, get the most recent Android simulator to run tests on.
+            const devices = await testUtil_1.TestUtil.getProcessOutput("emulator -list-avds", { noLogCommand: true, noLogStdOut: true, noLogStdErr: true });
+            const listOfDevices = devices.trim().split("\n");
+            targetEmulator = listOfDevices[listOfDevices.length - 1];
+        }
+        this.targetEmulator = targetEmulator;
+        console.log("Using Android simulator named " + this.targetEmulator);
+        return this.targetEmulator;
     };
     /**
      * Boots the target emulator.
      */
-    AndroidEmulatorManager.prototype.bootEmulator = function (restartEmulators) {
-        function checkAndroidEmulator(androidEmulatorName) {
+    AndroidEmulatorManager.prototype.bootEmulator = async function (restartEmulators) {
+        async function checkAndroidEmulator(androidEmulatorName) {
             // A command that does nothing but only succeeds if the emulator is running.
             // List all of the packages on the device.
-            return testUtil_1.TestUtil.getProcessOutput("adb shell pm list packages", { noLogCommand: true, noLogStdOut: true, noLogStdErr: true }).then(function () { return null; });
+            await testUtil_1.TestUtil.getProcessOutput("adb shell pm list packages", { noLogCommand: true, noLogStdOut: true, noLogStdErr: true });
         }
         function startAndroidEmulator(androidEmulatorName) {
             const androidEmulatorCommand = `emulator @${androidEmulatorName}`;
@@ -257,81 +230,59 @@ var AndroidEmulatorManager = (function () {
             }
             return testUtil_1.TestUtil.getProcessOutput(osSpecificCommand, { noLogStdErr: true, timeout: 5000 });
         }
-        function killAndroidEmulator() {
-            return testUtil_1.TestUtil.getProcessOutput("adb emu kill").then(function () { return null; });
+        async function killAndroidEmulator() {
+            await testUtil_1.TestUtil.getProcessOutput("adb emu kill");
         }
-        return this.getTargetEmulator()
-            .then(function (targetEmulator) {
-                return bootEmulatorInternal("Android", restartEmulators, targetEmulator, checkAndroidEmulator, startAndroidEmulator, killAndroidEmulator);
-            });
+        const targetEmulator = await this.getTargetEmulator();
+        await bootEmulatorInternal("Android", restartEmulators, targetEmulator, checkAndroidEmulator, startAndroidEmulator, killAndroidEmulator);
     };
     /**
      * Launches an already installed application by app id.
      */
-    AndroidEmulatorManager.prototype.launchInstalledApplication = function (appId) {
-        return testUtil_1.TestUtil.getProcessOutput("adb shell monkey -p " + appId + " -c android.intent.category.LAUNCHER 1").then(function () { return null; });
+    AndroidEmulatorManager.prototype.launchInstalledApplication = async function (appId) {
+        await testUtil_1.TestUtil.getProcessOutput("adb shell monkey -p " + appId + " -c android.intent.category.LAUNCHER 1");
     };
     /**
      * Ends a running application given its app id.
      */
-    AndroidEmulatorManager.prototype.endRunningApplication = function (appId) {
+    AndroidEmulatorManager.prototype.endRunningApplication = async function (appId) {
         var t0 = Date.now();
-        return testUtil_1.TestUtil.getProcessOutput("adb shell am force-stop " + appId).then(function () {
-            var waitStart = Date.now();
-            return waitForAndroidAppToStop(appId, 10000).then(function () {
-                console.log("[TIMING] android endRunningApplication: force-stop took " + (Date.now() - t0) + "ms, teardown wait took " + (Date.now() - waitStart) + "ms");
-            });
-        });
+        await testUtil_1.TestUtil.getProcessOutput("adb shell am force-stop " + appId);
+        var waitStart = Date.now();
+        await waitForAndroidAppToStop(appId, 10000);
+        console.log("[TIMING] android endRunningApplication: force-stop took " + (Date.now() - t0) + "ms, teardown wait took " + (Date.now() - waitStart) + "ms");
     };
     /**
      * Restarts an already installed application by app id.
      */
-    AndroidEmulatorManager.prototype.restartApplication = function (appId) {
-        var _this = this;
+    AndroidEmulatorManager.prototype.restartApplication = async function (appId) {
         var t0 = Date.now();
-        return this.endRunningApplication(appId)
-            .then(function () {
-                // Wait for a 1 second before restarting.
-                return Q.delay(1000);
-            })
-            .then(function () {
-                return _this.launchInstalledApplication(appId);
-            })
-            .then(function (result) {
-                console.log("[TIMING] android restartApplication total took " + (Date.now() - t0) + "ms");
-                return result;
-            });
+        await this.endRunningApplication(appId);
+        // Wait for a 1 second before restarting.
+        await delay(1000);
+        await this.launchInstalledApplication(appId);
+        console.log("[TIMING] android restartApplication total took " + (Date.now() - t0) + "ms");
     };
     /**
      * Navigates away from the current app, waits for a delay (defaults to 1 second), then navigates to the specified app.
      */
-    AndroidEmulatorManager.prototype.resumeApplication = function (appId, delayBeforeResumingMs) {
-        var _this = this;
+    AndroidEmulatorManager.prototype.resumeApplication = async function (appId, delayBeforeResumingMs) {
         if (delayBeforeResumingMs === void 0) { delayBeforeResumingMs = 1000; }
         // Open a default Android app (for example, settings).
-        return this.launchInstalledApplication("com.android.settings")
-            .then(function () {
-                console.log("Waiting for " + delayBeforeResumingMs + "ms before resuming the test application.");
-                return Q.delay(delayBeforeResumingMs);
-            })
-            .then(function () {
-                // Reopen the app.
-                return _this.launchInstalledApplication(appId);
-            });
+        await this.launchInstalledApplication("com.android.settings");
+        console.log("Waiting for " + delayBeforeResumingMs + "ms before resuming the test application.");
+        await delay(delayBeforeResumingMs);
+        // Reopen the app.
+        await this.launchInstalledApplication(appId);
     };
     /**
      * Prepares the emulator for a test.
      */
-    AndroidEmulatorManager.prototype.prepareEmulatorForTest = function (appId) {
+    AndroidEmulatorManager.prototype.prepareEmulatorForTest = async function (appId) {
         var t0 = Date.now();
-        return this.endRunningApplication(appId)
-            .then(function () {
-                return commandWithCheckAppExistence("adb shell pm clear", appId);
-            })
-            .then(function (result) {
-                console.log("[TIMING] android prepareEmulatorForTest total took " + (Date.now() - t0) + "ms");
-                return result;
-            });
+        await this.endRunningApplication(appId);
+        await commandWithCheckAppExistence("adb shell pm clear", appId);
+        console.log("[TIMING] android prepareEmulatorForTest total took " + (Date.now() - t0) + "ms");
     };
     /**
      * Uninstalls the app from the emulator.
@@ -373,108 +324,95 @@ var IOSEmulatorManager = (function () {
     /**
      * Boots the target emulator.
      */
-    IOSEmulatorManager.prototype.bootEmulator = function (restartEmulators) {
-        function checkIOSEmulator(iOSEmulatorId) {
+    IOSEmulatorManager.prototype.bootEmulator = async function (restartEmulators) {
+        async function checkIOSEmulator(iOSEmulatorId) {
             // A command that does nothing but only succeeds if the emulator is running.
-            return testUtil_1.TestUtil.getProcessOutput("xcrun simctl getenv booted SIMULATOR_UDID", { noLogCommand: true, noLogStdOut: true, noLogStdErr: true }).then(function (simUdid) {
-                return simUdid.trim() == iOSEmulatorId.trim() ? true : Promise.reject(new Error('Waiting for device to boot')); 
-            });
+            const simUdid = await testUtil_1.TestUtil.getProcessOutput("xcrun simctl getenv booted SIMULATOR_UDID", { noLogCommand: true, noLogStdOut: true, noLogStdErr: true });
+            if (simUdid.trim() != iOSEmulatorId.trim()) {
+                throw new Error('Waiting for device to boot');
+            }
         }
-        function startIOSEmulator(iOSEmulatorId) {
-            return testUtil_1.TestUtil.getProcessOutput("xcrun simctl boot " + iOSEmulatorId, { noLogStdErr: true })
-                .catch(function (error) {
-                    // Booting an already booted device fails harmlessly. Anything else is a real failure.
-                    if (!/current state: Booted/.test(String(error) + String(error && error.stderr))) {
-                        throw error;
-                    }
-                }).then(function () { return null; });
+        async function startIOSEmulator(iOSEmulatorId) {
+            try {
+                await testUtil_1.TestUtil.getProcessOutput("xcrun simctl boot " + iOSEmulatorId, { noLogStdErr: true });
+            }
+            catch (error) {
+                // Booting an already booted device fails harmlessly. Anything else is a real failure.
+                if (!/current state: Booted/.test(String(error) + String(error && error.stderr))) {
+                    throw error;
+                }
+            }
         }
-        function killIOSEmulator() {
-            return testUtil_1.TestUtil.getProcessOutput("xcrun simctl shutdown all").then(function () { return null; });
+        async function killIOSEmulator() {
+            await testUtil_1.TestUtil.getProcessOutput("xcrun simctl shutdown all");
         }
-        return this.getTargetEmulator()
-            .then(function (targetEmulator) {
-                return bootEmulatorInternal("iOS", restartEmulators, targetEmulator, checkIOSEmulator, startIOSEmulator, killIOSEmulator);
-            });
+        const targetEmulator = await this.getTargetEmulator();
+        await bootEmulatorInternal("iOS", restartEmulators, targetEmulator, checkIOSEmulator, startIOSEmulator, killIOSEmulator);
     };
     /**
      * Launches an already installed application by app id.
      */
-    IOSEmulatorManager.prototype.launchInstalledApplication = function (appId) {
-        return testUtil_1.TestUtil.getProcessOutput("xcrun simctl launch booted " + appId, undefined).then(function () { return null; });
+    IOSEmulatorManager.prototype.launchInstalledApplication = async function (appId) {
+        await testUtil_1.TestUtil.getProcessOutput("xcrun simctl launch booted " + appId, undefined);
     };
     /**
      * Ends a running application given its app id.
      */
-    IOSEmulatorManager.prototype.endRunningApplication = function (appId) {
-        return testUtil_1.TestUtil.getProcessOutput("xcrun simctl terminate booted " + appId, undefined).then(function () { return null; })
+    IOSEmulatorManager.prototype.endRunningApplication = async function (appId) {
+        await testUtil_1.TestUtil.getProcessOutput("xcrun simctl terminate booted " + appId, undefined);
     };
     /**
      * Restarts an already installed application by app id.
      */
-    IOSEmulatorManager.prototype.restartApplication = function (appId) {
-        var _this = this;
-        return this.endRunningApplication(appId)
-            .then(function () {
-                // Wait for a second before restarting.
-                return Q.delay(1000);
-            })
-            .then(function () { return _this.launchInstalledApplication(appId); });
+    IOSEmulatorManager.prototype.restartApplication = async function (appId) {
+        await this.endRunningApplication(appId);
+        // Wait for a second before restarting.
+        await delay(1000);
+        await this.launchInstalledApplication(appId);
     };
     /**
      * Navigates away from the current app, waits for a delay (defaults to 1 second), then navigates to the specified app.
      */
-    IOSEmulatorManager.prototype.resumeApplication = function (appId, delayBeforeResumingMs) {
-        var _this = this;
+    IOSEmulatorManager.prototype.resumeApplication = async function (appId, delayBeforeResumingMs) {
         if (delayBeforeResumingMs === void 0) { delayBeforeResumingMs = 1000; }
         // Open a default iOS app (for example, settings).
-        return this.launchInstalledApplication("com.apple.Preferences")
-            .then(function () {
-                console.log("Waiting for " + delayBeforeResumingMs + "ms before resuming the test application.");
-                return Q.delay(delayBeforeResumingMs);
-            })
-            .then(function () {
-                // Reopen the app.
-                return _this.launchInstalledApplication(appId);
-            });
+        await this.launchInstalledApplication("com.apple.Preferences");
+        console.log("Waiting for " + delayBeforeResumingMs + "ms before resuming the test application.");
+        await delay(delayBeforeResumingMs);
+        // Reopen the app.
+        await this.launchInstalledApplication(appId);
     };
     /**
      * Prepares the emulator for a test.
      */
-    IOSEmulatorManager.prototype.prepareEmulatorForTest = function (appId) {
+    IOSEmulatorManager.prototype.prepareEmulatorForTest = async function (appId) {
         var t0 = Date.now();
-        return this.endRunningApplication(appId)
-            .catch(function (error) {
-                // `simctl terminate` fails when the app is not running, and that is the state this step wants.
-                if (/found nothing to terminate/.test(String(error && error.message))) {
-                    return null;
-                }
+        try {
+            await this.endRunningApplication(appId);
+        }
+        catch (error) {
+            // `simctl terminate` fails when the app is not running, and that is the state this step wants.
+            if (!/found nothing to terminate/.test(String(error && error.message))) {
                 throw error;
-            })
-            .then(function (result) {
-                console.log("[TIMING] ios prepareEmulatorForTest total took " + (Date.now() - t0) + "ms");
-                return result;
-            });
+            }
+        }
+        console.log("[TIMING] ios prepareEmulatorForTest total took " + (Date.now() - t0) + "ms");
     };
     /**
      * Uninstalls the app from the emulator.
      */
-    IOSEmulatorManager.prototype.uninstallApplication = function (appId) {
-        return testUtil_1.TestUtil.getProcessOutput("xcrun simctl uninstall booted " + appId).then(function () { return null; });
+    IOSEmulatorManager.prototype.uninstallApplication = async function (appId) {
+        await testUtil_1.TestUtil.getProcessOutput("xcrun simctl uninstall booted " + appId);
     };
     return IOSEmulatorManager;
 }());
 exports.IOSEmulatorManager = IOSEmulatorManager;
 
-function commandWithCheckAppExistence(command, appId) {
-    return testUtil_1.TestUtil.getProcessOutput("adb shell pm list packages", { noLogCommand: true, noLogStdOut: true, noLogStdErr: true })
-        .then((output) => {
-            return output.includes(appId);
-        }).then((isAppExist) => {
-            if (isAppExist) {
-                return testUtil_1.TestUtil.getProcessOutput(`${command} ${appId}`).then(function () { return null; });
-            }
-            console.log(`Command "${command}" is skipped because the application has not yet been installed`)
-            return null;
-        });
+async function commandWithCheckAppExistence(command, appId) {
+    const output = await testUtil_1.TestUtil.getProcessOutput("adb shell pm list packages", { noLogCommand: true, noLogStdOut: true, noLogStdErr: true });
+    if (output.includes(appId)) {
+        await testUtil_1.TestUtil.getProcessOutput(`${command} ${appId}`);
+        return;
+    }
+    console.log(`Command "${command}" is skipped because the application has not yet been installed`)
 }

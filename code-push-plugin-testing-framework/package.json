@@ -15,9 +15,7 @@
   },
   "license": "MIT",
   "homepage": "https://microsoft.github.io/code-push",
-  "dependencies": {
-    "q": "^1.5.1"
-  },
+  "dependencies": {},
   "bugs": {
     "url": "https://github.com/microsoft/code-push/issues"
   },

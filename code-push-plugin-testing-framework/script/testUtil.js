@@ -2,7 +2,6 @@
 var archiver = require("archiver");
 var child_process = require("child_process");
 var fs = require("fs");
-var Q = require("q");
 var TestUtil = (function () {
     function TestUtil() {
     }
@@ -40,7 +39,7 @@ var TestUtil = (function () {
      * Executes a child process and returns a promise that resolves with its output or rejects with its error.
      */
     TestUtil.getProcessOutput = function (command, options) {
-        var deferred = Q.defer();
+        var deferred = Promise.withResolvers();
         options = options || {};
         // set default options
         if (options.maxBuffer === undefined)
@@ -101,32 +100,17 @@ var TestUtil = (function () {
     /**
      * Copies a file from a given location to another.
      */
-    TestUtil.copyFile = function (source, destination, overwrite) {
-        var deferred = Q.defer();
-        try {
-            var errorHandler = function (error) {
-                deferred.reject(error);
-            };
-            if (overwrite && fs.existsSync(destination)) {
-                fs.unlinkSync(destination);
-            }
-            var readStream = fs.createReadStream(source);
-            readStream.on("error", errorHandler);
-            var writeStream = fs.createWriteStream(destination);
-            writeStream.on("error", errorHandler);
-            writeStream.on("close", deferred.resolve.bind(undefined, undefined));
-            readStream.pipe(writeStream);
+    TestUtil.copyFile = async function (source, destination, overwrite) {
+        if (overwrite && fs.existsSync(destination)) {
+            fs.unlinkSync(destination);
         }
-        catch (e) {
-            deferred.reject(e);
-        }
-        return deferred.promise;
+        await fs.promises.copyFile(source, destination);
     };
     /**
      * Archives the contents of sourceFolder and puts it in an archive at archivePath in targetFolder.
      */
     TestUtil.archiveFolder = function (sourceFolder, targetFolder, archivePath, isDiff) {
-        var deferred = Q.defer();
+        var deferred = Promise.withResolvers();
         var archive = archiver.create("zip", {});
         console.log("Creating an update archive at: " + archivePath);
         if (fs.existsSync(archivePath)) {
