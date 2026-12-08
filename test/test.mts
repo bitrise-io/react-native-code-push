@@ -654,7 +654,7 @@ class RNProjectManager extends ProjectManager {
       );
     } else {
       return TestUtil.getProcessOutput(
-        `npx @react-native-community/cli init ${appName} --version 0.88.0 --install-pods`,
+        `npx @react-native-community/cli init ${appName} --version 0.88.0 --install-pods --skip-spm`,
         { cwd: projectDirectory, timeout: 30 * 60 * 1000, noLogStdOut: true },
       )
         .then((e) => {
