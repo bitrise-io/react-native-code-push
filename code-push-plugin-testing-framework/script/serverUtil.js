@@ -4,7 +4,6 @@ var assert = require("assert");
 var fs = require("fs");
 var http = require("http");
 var path = require("path");
-var Q = require("q");
 //////////////////////////////////////////////////////////////////////////////////////////
 // Use these functions to set up and shut down the server.
 /**
@@ -226,7 +225,7 @@ exports.createUpdateResponse = createUpdateResponse;
  * Returns a promise that waits for the next set of test messages sent by the app and resolves if that they are equal to the expected messages or rejects if they are not.
  */
 function expectTestMessages(expectedMessages) {
-    var deferred = Q.defer();
+    var deferred = Promise.withResolvers();
     var messageIndex = 0;
     var lastRequestBody = null;
     exports.testMessageCallback = function (requestBody) {

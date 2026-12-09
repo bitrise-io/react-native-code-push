@@ -1,5 +1,4 @@
 "use strict";
-var Q = require("q");
 var ServerUtil = require("./serverUtil");
 var testBuilder_1 = require("./testBuilder");
 var TestConfig = require("./testConfig");
@@ -45,31 +44,24 @@ function initializeTests(projectManager, supportedTargetPlatforms, describeTests
      * Starts required emulators.
      */
     function setupTests() {
-        it("sets up tests correctly", function (done) {
+        it("sets up tests correctly", async function () {
             var setupStart = Date.now();
-            var promises = [];
-            targetPlatforms.forEach(function (platform) {
-                promises.push(platform.getEmulatorManager().bootEmulator(TestConfig.restartEmulators));
+            async function createTestProjects() {
+                console.log("Building test project.");
+                var testProjectStart = Date.now();
+                await createTestProject(TestConfig.testRunDirectory);
+                console.log("[TIMING] createTestProject(testRunDirectory) took " + (Date.now() - testProjectStart) + "ms");
+                console.log("Building update project.");
+                var updateProjectStart = Date.now();
+                await createTestProject(TestConfig.updatesDirectory);
+                console.log("[TIMING] createTestProject(updatesDirectory) took " + (Date.now() - updateProjectStart) + "ms");
+            }
+            var promises = targetPlatforms.map(function (platform) {
+                return platform.getEmulatorManager().bootEmulator(TestConfig.restartEmulators);
             });
-            console.log("Building test project.");
-            var testProjectStart = Date.now();
-            // create the test project
-            promises.push(createTestProject(TestConfig.testRunDirectory)
-                .then(function () {
-                    console.log("[TIMING] createTestProject(testRunDirectory) took " + (Date.now() - testProjectStart) + "ms");
-                    console.log("Building update project.");
-                    var updateProjectStart = Date.now();
-                    // create the update project
-                    return createTestProject(TestConfig.updatesDirectory)
-                        .then(function (result) {
-                            console.log("[TIMING] createTestProject(updatesDirectory) took " + (Date.now() - updateProjectStart) + "ms");
-                            return result;
-                        });
-                }).then(function () { return null; }));
-            Q.all(promises).then(function () {
-                console.log("[TIMING] setupTests total took " + (Date.now() - setupStart) + "ms");
-                done();
-            }, function (error) { done(error); });
+            promises.push(createTestProjects());
+            await Promise.all(promises);
+            console.log("[TIMING] setupTests total took " + (Date.now() - setupStart) + "ms");
         });
     }
     /**
@@ -83,20 +75,18 @@ function initializeTests(projectManager, supportedTargetPlatforms, describeTests
      */
     function createAndRunTests(targetPlatform) {
         describe("CodePush", function () {
-            before(function () {
+            before(async function () {
                 var beforeStart = Date.now();
                 ServerUtil.setupServer(targetPlatform);
-                return targetPlatform.getEmulatorManager().uninstallApplication(TestConfig.TestNamespace)
-                    .then(projectManager.preparePlatform.bind(projectManager, TestConfig.testRunDirectory, targetPlatform))
-                    .then(projectManager.preparePlatform.bind(projectManager, TestConfig.updatesDirectory, targetPlatform))
-                    .then(function (result) {
-                        console.log("[TIMING] " + targetPlatform.getName() + " suite before() (uninstall + preparePlatform x2) took " + (Date.now() - beforeStart) + "ms");
-                        return result;
-                    });
+                await targetPlatform.getEmulatorManager().uninstallApplication(TestConfig.TestNamespace);
+                await projectManager.preparePlatform(TestConfig.testRunDirectory, targetPlatform);
+                await projectManager.preparePlatform(TestConfig.updatesDirectory, targetPlatform);
+                console.log("[TIMING] " + targetPlatform.getName() + " suite before() (uninstall + preparePlatform x2) took " + (Date.now() - beforeStart) + "ms");
             });
-            after(function () {
+            after(async function () {
                 ServerUtil.cleanupServer();
-                return projectManager.cleanupAfterPlatform(TestConfig.testRunDirectory, targetPlatform).then(projectManager.cleanupAfterPlatform.bind(projectManager, TestConfig.updatesDirectory, targetPlatform));
+                await projectManager.cleanupAfterPlatform(TestConfig.testRunDirectory, targetPlatform);
+                await projectManager.cleanupAfterPlatform(TestConfig.updatesDirectory, targetPlatform);
             });
             testBuilder_1.TestContext.projectManager = projectManager;
             testBuilder_1.TestContext.targetPlatform = targetPlatform;
