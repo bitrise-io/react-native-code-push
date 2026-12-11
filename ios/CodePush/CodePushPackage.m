@@ -52,7 +52,7 @@ static NSString *const UpdateTypeKey = @"updateType";
     } else if (diffManifest.isBinaryDiff && !enableDeltaUpdates) {
         if (error) {
             *error = [CodePushErrorUtils errorWithMessage:
-                      @"Received a binary diff update, but delta updates are not enabled on this client. Set CodePushEnableDeltaUpdates to true in Info.plist to enable them."];
+                      @"Received a binary diff update, but delta updates are disabled on this client. Remove CodePushEnableDeltaUpdates from Info.plist or set it to true to enable them."];
         }
         return NO;
     } else if (diffManifest.isBinaryDiff && currentPackageFolderPath == nil) {

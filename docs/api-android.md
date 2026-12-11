@@ -15,9 +15,9 @@ Since `autolinking` uses `react-native.config.js` to link plugins, constructors 
   <string moduleConfig="true" name="CodePushServerUrl">https://yourcodepush.server.com</string>
   ```
 
-- **Enable Delta Updates** - switch for applying binary diff (bsdiff) patches during a diff update, off by default (at the moment). When disabled, only file-by-file diffing is applied (for example, skipping assets if only the main JS bundle changed, but that whole file is downloaded byte for byte). Add a `bool` resource named `CodePushEnableDeltaUpdates` to `strings.xml` to turn it on:
+- **Delta Updates** - switch for applying binary diff (bsdiff) patches during a diff update, on by default. When disabled, only file-by-file diffing is applied (for example, skipping assets if only the main JS bundle changed, but that whole file is downloaded byte for byte). To turn it off:
   ```xml
-  <bool moduleConfig="true" name="CodePushEnableDeltaUpdates">true</bool>
+  <bool moduleConfig="true" name="CodePushEnableDeltaUpdates">false</bool>
   ```
 
 The Java API is made available by importing the `com.microsoft.codepush.react.CodePush` class into your `MainActivity.java` file, and consists of a single public class named `CodePush`.

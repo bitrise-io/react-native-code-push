@@ -119,9 +119,8 @@ export class AcquisitionManager {
     this._deploymentKey = configuration.deploymentKey;
     this._ignoreAppVersion = configuration.ignoreAppVersion;
 
-    // Sent on update_check and report_status/deploy. Must match what the native side will
-    // accept: it rejects binary diffs unless delta updates are enabled in the app config.
-    this._capabilities = configuration.enableDeltaUpdates ? ['binary_diff:bsdiff'] : [];
+    // Sent on update_check and report_status/deploy. Must match what the native side will accept.
+    this._capabilities = configuration.enableDeltaUpdates === true ? ['binary_diff:bsdiff'] : [];
   }
 
   private isRecoverable = (statusCode: number): boolean =>

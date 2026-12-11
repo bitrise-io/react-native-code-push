@@ -37,7 +37,7 @@ class CodePushUpdateManagerTest {
         logMock.close()
     }
 
-    private fun manager(enableDeltaUpdates: Boolean = false) =
+    private fun manager(enableDeltaUpdates: Boolean = true) =
         CodePushUpdateManager(tempFolder.newFolder("documents").absolutePath, enableDeltaUpdates)
 
     private fun updatePackage(hash: String) = JSONObject().apply {
@@ -262,7 +262,7 @@ class CodePushUpdateManagerTest {
             update.installDownloadedUpdate(pkg, "index.android.bundle", null, downloadFile, true, newUpdateFolderPath, newUpdateMetadataPath)
             fail("expected IOException")
         } catch (e: java.io.IOException) {
-            assertTrue(e.message!!.contains("Received a binary diff update, but delta updates are not enabled on this client."))
+            assertTrue(e.message!!.contains("Received a binary diff update, but delta updates are disabled on this client."))
         }
         // The native module reads it back from the in-memory package to report the type of the failed download.
         assertEquals("binary_diff", pkg.getString(CodePushConstants.UPDATE_TYPE_KEY))

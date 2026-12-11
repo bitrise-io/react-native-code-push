@@ -13,7 +13,7 @@ const configuration: acquisitionSdk.Configuration = {
 
 const deltaUpdatesDisabledConfiguration: acquisitionSdk.Configuration = {
   ...configuration,
-  enableDeltaUpdates: undefined,
+  enableDeltaUpdates: false,
 };
 
 const currentPackage: acquisitionSdk.Package = {
@@ -55,6 +55,21 @@ class CapturingRequester implements acquisitionSdk.Http.Requester {
 }
 
 describe('Capabilities advertisement', () => {
+  it('update_check sends no capabilities when native does not report enableDeltaUpdates', (done: Mocha.Done) => {
+    var requester = new CapturingRequester();
+    var acquisition = new acquisitionSdk.AcquisitionManager(requester, {
+      ...configuration,
+      enableDeltaUpdates: undefined,
+    });
+
+    acquisition.queryUpdateWithCurrentPackage(currentPackage, () => {
+      var params = new URLSearchParams(requester.lastUrl.split('?')[1]);
+
+      assert.strictEqual(params.has('capabilities'), false);
+      done();
+    });
+  });
+
   it('update_check sends capabilities as a plain repeated query param, not bracketed', (done: Mocha.Done) => {
     var requester = new CapturingRequester();
     var acquisition = new acquisitionSdk.AcquisitionManager(requester, configuration);
@@ -103,7 +118,7 @@ describe('Capabilities advertisement', () => {
     );
   });
 
-  it('update_check sends no capabilities when delta updates are not enabled', (done: Mocha.Done) => {
+  it('update_check sends no capabilities when delta updates are disabled', (done: Mocha.Done) => {
     var requester = new CapturingRequester();
     var acquisition = new acquisitionSdk.AcquisitionManager(requester, deltaUpdatesDisabledConfiguration);
 
@@ -115,7 +130,7 @@ describe('Capabilities advertisement', () => {
     });
   });
 
-  it('report_status/deploy sends an empty capabilities array when delta updates are not enabled', (done: Mocha.Done) => {
+  it('report_status/deploy sends an empty capabilities array when delta updates are disabled', (done: Mocha.Done) => {
     var requester = new CapturingRequester();
     var acquisition = new acquisitionSdk.AcquisitionManager(requester, deltaUpdatesDisabledConfiguration);
 

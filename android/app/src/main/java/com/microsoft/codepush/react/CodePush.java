@@ -71,7 +71,7 @@ public class CodePush implements ReactPackage {
     private CodePush(String deploymentKey, Context context, boolean isDebugMode) {
         mContext = context.getApplicationContext();
 
-        mEnableDeltaUpdates = getBooleanCustomPropertyFromStringsIfExist("EnableDeltaUpdates", false);
+        mEnableDeltaUpdates = getBooleanCustomPropertyFromStringsIfExist("EnableDeltaUpdates", true);
         mUpdateManager = new CodePushUpdateManager(context.getFilesDir().getAbsolutePath(), mEnableDeltaUpdates);
         mTelemetryManager = new CodePushTelemetryManager(mContext);
         mDeploymentKey = deploymentKey;
