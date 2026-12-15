@@ -301,7 +301,7 @@ public class CodePushUpdateManager {
                 if (diffManifest.getVersion() > 2 || diffManifest.getVersion() < 1) {
                     throw new IOException("Diff manifest version " + diffManifest.getVersion() + " is not supported by this SDK version.");
                 } else if (diffManifest.isBinaryDiff() && !mEnableDeltaUpdates) {
-                    throw new IOException("Received a binary diff update, but delta updates are not enabled on this client. Set CodePushEnableDeltaUpdates to true in strings.xml to enable them.");
+                    throw new IOException("Received a binary diff update, but delta updates are disabled on this client. Remove CodePushEnableDeltaUpdates from strings.xml or set it to true to enable them.");
                 } else if (diffManifest.isBinaryDiff()) {
                     String currentPackageFolderPath = getCurrentPackageFolderPath();
                     if (currentPackageFolderPath == null) {
